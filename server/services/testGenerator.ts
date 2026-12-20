@@ -31,11 +31,13 @@ export function ensurePlaywrightConfig(projectId: string, baseUrl: string): stri
   const hasChrome = fs.existsSync('/usr/bin/google-chrome');
   const configPath = path.join(dir, 'playwright.config.ts');
   const reportDir = path.join(dir, 'html-report');
+  const resultsOutputDir = path.join(dir, 'test-results');
 
   const cfg = `import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: '.',
+  outputDir: ${JSON.stringify(resultsOutputDir)},
   timeout: ${settings.testTimeoutMs},
   workers: ${settings.lowResourceMode ? 1 : Math.max(1, settings.maxParallelBrowsers)},
   retries: 0,
@@ -47,6 +49,7 @@ export default defineConfig({
     baseURL: ${JSON.stringify(baseUrl)},
     headless: true,
     ${hasChrome ? "channel: 'chrome'," : ''}
+    video: 'on',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },

@@ -31,6 +31,85 @@ export function setTestRunnerSocket(io: SocketServer) {
   ioRef = io;
 }
 
+function collectFilesByExtension(dir: string, ext: string, out: string[] = []): string[] {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) collectFilesByExtension(full, ext, out);
+    else if (entry.name.toLowerCase().endsWith(ext)) out.push(full);
+  }
+  return out;
+}
+
+function copyArtifactsWithNames(files: string[], destDir: string, testResultsDir: string): string[] {
+  if (files.length === 0) return [];
+  fs.mkdirSync(destDir, { recursive: true });
+  const exported: string[] = [];
+  for (const src of files) {
+    const rel = path.relative(testResultsDir, src).replace(/[^a-zA-Z0-9._-]+/g, '_');
+    const dest = path.join(destDir, rel);
+    fs.copyFileSync(src, dest);
+    exported.push(dest);
+  }
+  return exported;
+}
+
+function exportRunToProjectTestData(opts: {
+  projectDir: string;
+  runId: string;
+  testDir: string;
+  resultsFile: string;
+  metadata: Record<string, unknown>;
+}): { testDataDir: string; videos: string[]; screenshots: string[]; traces: string[] } | null {
+  if (!opts.projectDir || !fs.existsSync(opts.projectDir)) return null;
+  const testDataDir = path.join(opts.projectDir, 'test-data', opts.runId);
+  const testResultsDir = path.join(opts.testDir, 'test-results');
+  fs.mkdirSync(testDataDir, { recursive: true });
+
+  const videos = copyArtifactsWithNames(
+    collectFilesByExtension(testResultsDir, '.webm'),
+    path.join(testDataDir, 'videos'),
+    testResultsDir
+  );
+  const screenshots = copyArtifactsWithNames(
+    collectFilesByExtension(testResultsDir, '.png'),
+    path.join(testDataDir, 'screenshots'),
+    testResultsDir
+  );
+  const traces = copyArtifactsWithNames(
+    collectFilesByExtension(testResultsDir, '.zip'),
+    path.join(testDataDir, 'traces'),
+    testResultsDir
+  );
+
+  if (fs.existsSync(opts.resultsFile)) {
+    fs.copyFileSync(opts.resultsFile, path.join(testDataDir, 'results.json'));
+  }
+
+  const htmlReportSrc = path.join(opts.testDir, 'html-report');
+  if (fs.existsSync(htmlReportSrc)) {
+    fs.cpSync(htmlReportSrc, path.join(testDataDir, 'html-report'), { recursive: true, force: true });
+  }
+
+  fs.writeFileSync(
+    path.join(testDataDir, 'summary.json'),
+    JSON.stringify(
+      {
+        ...opts.metadata,
+        testDataDir,
+        videos: videos.map((f) => path.relative(testDataDir, f)),
+        screenshots: screenshots.map((f) => path.relative(testDataDir, f)),
+        traces: traces.map((f) => path.relative(testDataDir, f)),
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+
+  return { testDataDir, videos, screenshots, traces };
+}
+
 export async function runPlaywrightTests(opts: {
   projectId: string;
   testIds?: string[];
@@ -183,8 +262,54 @@ export async function runPlaywrightTests(opts: {
   const totalTests = passedTests + failedTests + skippedTests || selected.length;
   const finalStatus = exitStatus.cancelled ? 'cancelled' : failedTests > 0 ? 'failed' : 'passed';
 
+  let exported: ReturnType<typeof exportRunToProjectTestData> = null;
+  if (project.directory) {
+    try {
+      exported = exportRunToProjectTestData({
+        projectDir: project.directory,
+        runId,
+        testDir,
+        resultsFile,
+        metadata: {
+          runId,
+          projectId: opts.projectId,
+          projectName: project.name,
+          url: project.url,
+          type: runType,
+          status: finalStatus,
+          startedAt,
+          finishedAt,
+          durationMs,
+          totalTests,
+          passedTests,
+          failedTests,
+          skippedTests,
+          specResults,
+        },
+      });
+      if (exported) {
+        ioRef?.emit('test:log', {
+          runId,
+          projectId: opts.projectId,
+          line: `\n[DevTest AI] Saved test data (${exported.videos.length} video(s), ${exported.screenshots.length} screenshot(s), ${exported.traces.length} trace(s)) to ${exported.testDataDir}\n`,
+        });
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      ioRef?.emit('test:log', {
+        runId,
+        projectId: opts.projectId,
+        line: `\n[DevTest AI] Failed to export test-data folder: ${msg}\n`,
+      });
+    }
+  }
+
   const summary = {
     htmlReportDir: path.join(testDir, 'html-report'),
+    testDataDir: exported?.testDataDir || null,
+    videos: exported?.videos || [],
+    screenshots: exported?.screenshots || [],
+    traces: exported?.traces || [],
     specResults,
     stderr: exitStatus.stderr.slice(0, 2000),
   };

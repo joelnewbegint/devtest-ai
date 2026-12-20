@@ -6,7 +6,7 @@
 
 - **Playwright Sense**: Watches approved project directories, auto-discovers apps, queues test runs, and supports re-testing failed suites.
 - **Project Manager**: Browse local directories, detect project stacks, and inspect dev server logs.
-- **Automated Testing**: Generates and runs Playwright test suites with live streaming output via Socket.IO.
+- **Automated Testing**: Generates and runs Playwright test suites with live streaming output via Socket.IO, automatic `.webm` video recording, and exports videos, screenshots, traces, HTML reports, and `summary.json` into `<your-project>/test-data/<runId>/`.
 - **Live Browser**: Manage and inspect interactive Playwright browser sessions.
 - **Quality Suites**:
   - API Testing
