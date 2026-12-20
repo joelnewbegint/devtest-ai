@@ -1,0 +1,50 @@
+{
+  "name": "devtest-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DevTest AI — Universal Application Testing Studio",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n API,UI -c cyan,magenta \"tsx watch --ignore data server/index.ts\" \"vite --host 127.0.0.1 --port 5173\"",
+    "dev:server": "tsx watch --ignore data server/index.ts",
+    "dev:ui": "vite --host 127.0.0.1 --port 5173",
+    "build": "tsc -b && vite build",
+    "start": "NODE_ENV=production tsx server/index.ts"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "^0.7.25",
+    "@astryxdesign/theme-neutral": "^0.7.25",
+    "@axe-core/playwright": "^4.10.2",
+    "@playwright/test": "^1.52.0",
+    "@stylexjs/stylex": "^0.19.2",
+    "axe-core": "^4.10.3",
+    "chrome-launcher": "^1.1.2",
+    "cors": "^2.8.5",
+    "diff": "^7.0.0",
+    "express": "^5.1.0",
+    "lighthouse": "^12.5.0",
+    "lucide-react": "^0.487.0",
+    "playwright": "^1.52.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "recharts": "^2.15.3",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "0.7.25",
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/cors": "^2.8.17",
+    "@types/diff": "^7.0.0",
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "concurrently": "^9.1.2",
+    "tailwindcss": "^4.1.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.2"
+  }
+}
